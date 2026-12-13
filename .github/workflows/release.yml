@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Publishes a release for a pushed tag vX.Y.Z: builds a static Linux
+# x86_64 binary with musl in an Alpine container, runs the synthetic
+# suite against that binary, and only then attaches it with its
+# checksum. Actions are pinned to full commit SHAs, with the release
+# each one is in a comment.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make
+      - run: make test
+
+  release:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write  # to create the release, and nothing else
+    steps:
+      - name: Check the tag is vX.Y.Z
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "$GITHUB_REF_NAME is not a release tag like v1.2.3"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # The static build happens in Docker with Alpine's musl g++
+      # (environment in the root Dockerfile); the suite then runs against
+      # that exact binary inside the container. ldd must report it is not
+      # dynamic (musl and glibc wordings).
+      - name: Build statically with musl and test the static binary
+        run: |
+          docker build -t awardpack-musl .
+          docker run --rm -v "$PWD:/src" -w /src awardpack-musl sh -c '
+            set -e
+            make CXXFLAGS="-std=c++11 -O2 -static -Wall"
+            strip build/awardpack
+            file build/awardpack
+            ldd build/awardpack 2>&1 | grep -Eqi "not a dynamic executable|not a valid dynamic program"
+            make test
+          '
+      - name: Write the checksum
+        run: |
+          cd build
+          sha256sum awardpack > SHA256SUMS
+          cat SHA256SUMS
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" build/awardpack build/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "awardpack ${GITHUB_REF_NAME#v}" \
+            --notes "awardpack rebuilds, verifies and expands Award BIOS 4.5x firmware chain members; what changed is in CHANGELOG.md. This artifact is a static Linux x86_64 binary built with musl. Download awardpack and SHA256SUMS, then check with \`sha256sum -c SHA256SUMS\`."
