@@ -235,7 +235,7 @@ static void read_pt_len(uint8_t nn, uint8_t nbit, uint16_t i_special)
 			pt_len[i++] = static_cast<uint8_t>(c);
 			if (i == i_special) {
 				c = getbits(2);
-				while (--c >= 0) pt_len[i++] = 0;
+				while (c-- > 0) pt_len[i++] = 0;
 			}
 		}
 		while (i < nn) pt_len[i++] = 0;
@@ -269,7 +269,7 @@ static void read_c_len(void)
 				if      (c == 0) c = 1;
 				else if (c == 1) c = getbits(4) + 3;
 				else             c = getbits(CBIT) + 20;
-				while (--c >= 0) c_len[i++] = 0;
+				while (c-- > 0) c_len[i++] = 0;
 			} else c_len[i++] = static_cast<uint8_t>(c - 2);
 		}
 		while (i < NC) c_len[i++] = 0;
