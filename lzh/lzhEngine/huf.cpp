@@ -219,6 +219,9 @@ static void read_pt_len(uint8_t nn, uint8_t nbit, uint16_t i_special)
 	uint16_t mask;
 
 	n = getbits(nbit);
+	if (n > nn) n = nn;  /* awardpack patch 2: clamp the bitstream code
+	                         count to the pt_len[NPT] bound (valid streams
+	                         never exceed it; hostile ones overflowed it) */
 	if (n == 0) {
 		c = getbits(nbit);
 		for (i = 0; i < nn; i++) pt_len[i] = 0;
@@ -235,6 +238,7 @@ static void read_pt_len(uint8_t nn, uint8_t nbit, uint16_t i_special)
 			pt_len[i++] = static_cast<uint8_t>(c);
 			if (i == i_special) {
 				c = getbits(2);
+				if (c > nn - i) c = nn - i;  /* awardpack patch 2 */
 				while (c-- > 0) pt_len[i++] = 0;
 			}
 		}
@@ -248,6 +252,8 @@ static void read_c_len(void)
 	uint16_t i, c, n, mask;
 
 	n = getbits(CBIT);
+	if (n > NC) n = NC;  /* awardpack patch 2: clamp the bitstream code
+	                         count to the c_len[NC] bound */
 	if (n == 0) {
 		c = getbits(CBIT);
 		for (i = 0; i < NC; i++) c_len[i] = 0;
@@ -269,6 +275,8 @@ static void read_c_len(void)
 				if      (c == 0) c = 1;
 				else if (c == 1) c = getbits(4) + 3;
 				else             c = getbits(CBIT) + 20;
+				if (c > NC - i) c = NC - i;  /* awardpack patch 2: clamp
+				                                the zero-run length */
 				while (c-- > 0) c_len[i++] = 0;
 			} else c_len[i++] = static_cast<uint8_t>(c - 2);
 		}
@@ -285,6 +293,11 @@ uint16_t decode_c(void)
 		blocksize = getbits(16);
 		read_pt_len(NT, TBIT, 3);
 		read_c_len();
+		/* i_special = 0xFF is a sentinel, not an index: read_pt_len's
+		   `i == i_special` test can never fire because i only runs below
+		   n <= NP (14). The encoder's matching call passes -1. Behavior is
+		   provably unchanged by the unsigned parameter (awardpack porting
+		   note, spec docs/awardpack-spec.md section 6). */
 		read_pt_len(NP, PBIT, 0xFF);
 	}
 	blocksize--;
