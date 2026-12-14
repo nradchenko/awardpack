@@ -5,6 +5,13 @@ format is [Keep a Changelog](https://keepachangelog.com/en/2.0.0/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-14
+
+First release: awardpack packs a payload together with an
+existing Award BIOS 4.5x chain member's identity into a fresh,
+`-lh5-` compressed member blob, and expands or verifies members
+standing alone.
+
 ### Added
 
 - **`awardpack`, a Linux command-line packer for Award BIOS 4.5x
@@ -22,4 +29,5 @@ format is [Keep a Changelog](https://keepachangelog.com/en/2.0.0/).
 - **Releases ship a static Linux x86_64 binary** built with musl, plus
   a `SHA256SUMS` checksums file.
 
-[Unreleased]: https://github.com/nradchenko/awardpack/commits/main
+[Unreleased]: https://github.com/nradchenko/awardpack/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/nradchenko/awardpack/releases/tag/v0.1.0
